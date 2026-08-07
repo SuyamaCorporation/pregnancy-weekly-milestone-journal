@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>妊娠週数マイルストーンジャーナル</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  .fade-in { animation: fadeIn 0.4s ease; }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+  .week-bar { transition: width 0.8s ease; }
+  .tab-btn.active { background: #ec4899; color: #fff; }
+  input[type=date] { accent-color: #ec4899; }
+</style>
+</head>
+<body class="bg-gradient-to-br from-pink-50 to-rose-50 min-h-screen py-6 px-4">
+<div class="max-w-lg mx-auto">
+  <h1 class="text-2xl font-bold text-center text-pink-700 mb-1">妊娠週数マイルストーンジャーナル</h1>
+  <p class="text-center text-sm text-gray-500 mb-4">予定日から週数と赤ちゃんの成長を追う</p>
+
+  <!-- Due date input -->
+  <div class="bg-white rounded-2xl shadow-md p-5 mb-4">
+    <label class="block text-sm font-medium text-gray-700 mb-2" for="dueDate">出産予定日を入力</label>
+    <div class="flex gap-2">
+      <input type="date" id="dueDate"
+        class="flex-1 border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:border-pink-400"
+        aria-label="出産予定日">
+      <button onclick="setDueDate()"
+        class="bg-pink-500 hover:bg-pink-600 text-white px-4 py-2 rounded-lg font-semibold transition"
+        aria-label="予定日を設定">設定</button>
+    </div>
+    <p class="text-xs text-gray-400 mt-2">※ 妊娠期間は40週（280日）が標準です</p>
+    <div id="dateError" class="text-red-500 text-sm hidden mt-1"></div>
+  </div>
+
+  <!-- Main content -->
+  <div id="mainContent" class="hidden fade-in space-y-4">
+    <!-- Current week banner -->
+    <div class="bg-gradient-to-r from-pink-500 to-rose-500 rounded-2xl p-5 text-white">
+      <div class="flex justify-between items-start mb-3">
+        <div>
+          <p class="text-pink-100 text-sm">現在の妊娠週数</p>
+          <p class="text-5xl font-bold" id="currentWeek">-</p>
+          <p class="text-pink-100 text-sm" id="currentDay"></p>
+        </div>
+        <div class="text-right">
+          <p class="text-pink-100 text-sm">残り</p>
+          <p class="text-3xl font-bold" id="daysLeft">-</p>
+          <p class="text-pink-100 text-sm">日</p>
+        </div>
+      </div>
+      <div class="bg-pink-400 rounded-full h-3 mb-1">
+        <div id="progressBar" class="week-bar bg-white rounded-full h-3" style="width:0%"></div>
+      </div>
+      <div class="flex justify-between text-xs text-pink-100">
+        <span>1週</span>
+        <span id="progressPct"></span>
+        <span>40週</span>
+      </div>
+    </div>
+
+    <!-- Baby info card -->
+    <div class="bg-white rounded-2xl shadow-md p-5">
+      <h2 class="font-bold text-pink-700 mb-3">👶 今週の赤ちゃん</h2>
+      <div class="flex gap-4 items-center mb-3">
+        <div class="text-5xl" id="babyFruit" role="img" aria-label="赤ちゃんのサイズ比較の果物"></div>
+        <div>
+          <p class="font-semibold text-gray-800" id="babySize"></p>
+          <p class="text-sm text-gray-500" id="babyWeight"></p>
+          <p class="text-xs text-pink-500 mt-1" id="babyFruitName"></p>
+        </div>
+      </div>
+      <div class="bg-pink-50 rounded-xl p-3">
+        <h3 class="text-sm font-semibold text-pink-700 mb-1">この週の発達</h3>
+        <p class="text-sm text-gray-700" id="babyDev"></p>
+      </div>
+    </div>
+
+    <!-- Trimester badge -->
+    <div id="trimesterBadge" class="rounded-xl p-3 text-center font-semibold text-sm"></div>
+
+    <!-- Tabs -->
+    <div class="flex gap-2 mb-2">
+      <button onclick="showTab('record')" class="tab-btn active flex-1 py-2 rounded-lg text-sm font-semibold bg-pink-500 text-white transition" aria-label="記録タブ">記録する</button>
+      <button onclick="showTab('history')" class="tab-btn flex-1 py-2 rounded-lg text-sm font-semibold bg-gray-100 text-gray-600 transition" aria-label="履歴タブ">履歴・グラフ</button>
+      <button onclick="showTab('milestones')" class="tab-btn flex-1 py-2 rounded-lg text-sm font-semibold bg-gray-100 text-gray-600 transition" aria-label="マイルストーンタブ">マイルストーン</button>
+    </div>
+
+    <!-- Record tab -->
+    <div id="tabRecord" class="bg-white rounded-2xl shadow-md p-5 space-y-4">
+      <h2 class="font-bold text-pink-700">今日の記録</h2>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1" for="recWeight">体重 (kg)</label>
+        <input type="number" id="recWeight" min="30" max="120" step="0.1" placeholder="58.5"
+          class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:border-pink-400"
+          aria-label="体重をkgで入力">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">今日の症状（複数選択可）</label>
+        <div class="grid grid-cols-3 gap-2" id="symptomCheckboxes">
+          <!-- rendered by JS -->
+        </div>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1" for="recNote">メモ</label>
+        <textarea id="recNote" rows="2" placeholder="今日の様子..."
+          class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:border-pink-400 resize-none"
+          aria-label="今日のメモ"></textarea>
+      </div>
+      <button onclick="saveRecord()"
+        class="w-full bg-pink-500 hover:bg-pink-600 text-white py-2 rounded-xl font-semibold transition"
+        aria-label="記録を保存">保存する</button>
+      <div id="saveMsg" class="hidden text-center text-green-600 text-sm font-semibold"></div>
+    </div>
+
+    <!-- History tab -->
+    <div id="tabHistory" class="hidden bg-white rounded-2xl shadow-md p-5">
+      <h2 class="font-bold text-pink-700 mb-3">体重グラフ</h2>
+      <canvas id="weightChart" width="340" height="200" role="img" aria-label="体重推移グラフ"></canvas>
+      <div id="historyList" class="mt-4 space-y-2 max-h-64 overflow-y-auto"></div>
+    </div>
+
+    <!-- Milestones tab -->
+    <div id="tabMilestones" class="hidden bg-white rounded-2xl shadow-md p-5">
+      <h2 class="font-bold text-pink-700 mb-3">妊娠マイルストーン一覧</h2>
+      <div id="milestoneList" class="space-y-2"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const SYMPTOMS = ['つわり', '眠気', '頭痛', 'むくみ', '腰痛', '胎動', '食欲増加', '便秘', '胸の張り'];
+
+const WEEKLY_DATA = [
+  { week:4,  fruit:'🫘', fruitName:'小豆', size:'1〜2mm', weight:'<1g', dev:'着床完了。胎嚢が形成され始めます。' },
+  { week:5,  fruit:'🍇', fruitName:'ブドウ粒', size:'約2mm', weight:'<1g', dev:'心臓が鼓動を始めます。神経管が形成されます。' },
+  { week:6,  fruit:'🫐', fruitName:'ブルーベリー', size:'約6mm', weight:'<1g', dev:'脳・脊髄の基礎が形成。手足の芽が現れます。' },
+  { week:7,  fruit:'🫐', fruitName:'ブルーベリー', size:'約1cm', weight:'1g', dev:'眼・鼻・口の基礎形成。心臓が4つの部屋に分かれます。' },
+  { week:8,  fruit:'🫑', fruitName:'グリーンオリーブ', size:'約1.5cm', weight:'1g', dev:'耳・唇・鼻が形成。胎芽から胎児へ。指が見え始めます。' },
+  { week:9,  fruit:'🍒', fruitName:'さくらんぼ', size:'約2.3cm', weight:'2g', dev:'すべての主要器官が形成中。動きが始まりますが、まだ感じない。' },
+  { week:10, fruit:'🍓', fruitName:'イチゴ', size:'約3.1cm', weight:'4g', dev:'指の水かきが消え、個別の指に。外見がより人間らしくなります。' },
+  { week:11, fruit:'🍋', fruitName:'ライム', size:'約4.1cm', weight:'7g', dev:'骨格が形成され始める。性別の分化が始まります。' },
+  { week:12, fruit:'🍋', fruitName:'レモン', size:'約5.4cm', weight:'14g', dev:'初期奇形リスク期間終了。爪が生え始めます。反射行動が現れます。' },
+  { week:13, fruit:'🍑', fruitName:'モモ', size:'約7.4cm', weight:'23g', dev:'声帯形成。腸が腹腔内に戻ります。' },
+  { week:14, fruit:'🍑', fruitName:'モモ', size:'約8.7cm', weight:'43g', dev:'顔の筋肉が動き始めます。産毛（胎毛）が生えてきます。' },
+  { week:15, fruit:'🍊', fruitName:'オレンジ', size:'約10cm', weight:'70g', dev:'骨が強くなり始めます。聴覚が発達中。' },
+  { week:16, fruit:'🍐', fruitName:'洋ナシ', size:'約11.6cm', weight:'100g', dev:'眼球が動きます。羊水を飲んで消化練習をします。' },
+  { week:17, fruit:'🍐', fruitName:'洋ナシ', size:'約13cm', weight:'140g', dev:'脂肪が蓄積し始めます。聴覚がほぼ完成。' },
+  { week:18, fruit:'🥑', fruitName:'アボカド', size:'約14.2cm', weight:'190g', dev:'初めての胎動を感じ始める時期。骨格がより発達。' },
+  { week:19, fruit:'🥭', fruitName:'マンゴー', size:'約15.3cm', weight:'240g', dev:'感覚神経が発達。皮膚を保護するgureaseが形成されます。' },
+  { week:20, fruit:'🍌', fruitName:'バナナ', size:'約25.6cm', weight:'300g', dev:'中間地点！性別が超音波で確認できます。消化機能が発達。' },
+  { week:21, fruit:'🍌', fruitName:'バナナ', size:'約26.7cm', weight:'360g', dev:'胃腸の動きが活発に。眉毛・まつ毛が生えます。' },
+  { week:22, fruit:'🌽', fruitName:'トウモロコシ', size:'約27.8cm', weight:'430g', dev:'脳が急速に発達。視覚・聴覚が向上します。' },
+  { week:23, fruit:'🍆', fruitName:'ナス', size:'約28.9cm', weight:'500g', dev:'皮膚がまだ薄く透明。眠眠サイクルが始まります。' },
+  { week:24, fruit:'🌽', fruitName:'穂玉トウモロコシ', size:'約30cm', weight:'600g', dev:'肺の発達が加速。生存可能な週数の境界。' },
+  { week:25, fruit:'🥦', fruitName:'ブロッコリー', size:'約34cm', weight:'660g', dev:'手の握りが強くなります。聴覚がほぼ完成。' },
+  { week:26, fruit:'🥬', fruitName:'レタス', size:'約35.6cm', weight:'760g', dev:'目を開ける練習をします。脳の発達が著しい。' },
+  { week:27, fruit:'🥦', fruitName:'ブロッコリー', size:'約36.6cm', weight:'875g', dev:'第3トリメスター間近。肺が呼吸の準備を始めます。' },
+  { week:28, fruit:'🍆', fruitName:'ナス大', size:'約37.6cm', weight:'1kg', dev:'眠眠サイクルが確立。脂肪の蓄積が増えます。' },
+  { week:29, fruit:'🥥', fruitName:'ヤシの実', size:'約38.6cm', weight:'1.2kg', dev:'骨髄が赤血球を生産し始めます。脳の溝が形成されます。' },
+  { week:30, fruit:'🥥', fruitName:'ヤシの実大', size:'約39.9cm', weight:'1.3kg', dev:'爪が指先まで伸びます。骨格がほぼ完成。' },
+  { week:31, fruit:'🥜', fruitName:'スイカ（小）', size:'約41.1cm', weight:'1.5kg', dev:'神経系統が急速に発達。動きが多くなります。' },
+  { week:32, fruit:'🍉', fruitName:'スイカ（中）', size:'約42.4cm', weight:'1.7kg', dev:'指の爪が完成。眼が光に反応します。' },
+  { week:33, fruit:'🍉', fruitName:'スイカ', size:'約43.7cm', weight:'1.9kg', dev:'骨が硬くなりますが、頭蓋骨は柔らかいまま（出産のため）。' },
+  { week:34, fruit:'🍉', fruitName:'スイカ', size:'約45cm', weight:'2.1kg', dev:'肺が成熟に近づきます。早産でも多くが生存可能。' },
+  { week:35, fruit:'🎃', fruitName:'かぼちゃ', size:'約46.2cm', weight:'2.4kg', dev:'ほとんどの器官が完成。脂肪の蓄積が続きます。' },
+  { week:36, fruit:'🎃', fruitName:'大かぼちゃ', size:'約47.4cm', weight:'2.6kg', dev:'頭が骨盤に向かって降下し始めます（骨盤入り）。' },
+  { week:37, fruit:'🌴', fruitName:'ロメインレタス', size:'約48.6cm', weight:'2.9kg', dev:'早期正期産。肺の成熟度が高まります。' },
+  { week:38, fruit:'🥒', fruitName:'冬瓜', size:'約49.8cm', weight:'3.1kg', dev:'正期産に突入！皮膚のしわが減り、ぷっくりしてきます。' },
+  { week:39, fruit:'🍈', fruitName:'メロン', size:'約50.7cm', weight:'3.3kg', dev:'脳・神経系の発達が続きます。出産の準備が整います。' },
+  { week:40, fruit:'🍈', fruitName:'大きなメロン', size:'約51.2cm', weight:'3.4kg', dev:'予定日！完全に成熟した赤ちゃん。いつでも会えます！' },
+];
+
+const MILESTONES = [
+  { week:4,  icon:'💊', title:'妊娠判明', desc:'妊娠検査薬で陽性。産婦人科を受診しましょう。' },
+  { week:8,  icon:'👂', title:'初心拍確認', desc:'超音波で心臓の拍動が確認できます。' },
+  { week:12, icon:'🎉', title:'安定期（初期終了）', desc:'流産リスクが大幅に低下。多くの人が妊娠を公表する時期。' },
+  { week:14, icon:'👣', title:'マタニティ記念撮影', desc:'お腹が少し目立ち始めます。記念写真を撮るのに良い時期。' },
+  { week:16, icon:'💓', title:'胎動を感じ始める', desc:'初めての胎動（flutter）を感じる人も。' },
+  { week:20, icon:'📐', title:'中間エコー検査', desc:'全身の器官・性別確認の超音波検査。折り返し地点！' },
+  { week:22, icon:'🎵', title:'音楽・声に反応', desc:'赤ちゃんが音を聞き始めます。話しかけたり音楽を聴かせたり。' },
+  { week:26, icon:'🌙', title:'睡眠サイクル確立', desc:'赤ちゃんの眠り・起きのリズムを感じられます。' },
+  { week:28, icon:'📋', title:'出産準備クラス', desc:'第3トリメスター。出産準備クラスや病院見学の時期。' },
+  { week:32, icon:'🏠', title:'里帰り・出産準備', desc:'産院の最終確認。ベビーグッズの準備を始める時期。' },
+  { week:36, icon:'🎒', title:'入院準備完了', desc:'入院バッグを準備。骨盤入りを確認するエコー検査。' },
+  { week:37, icon:'✅', title:'正期産突入', desc:'37週から42週が正期産。いつ生まれても問題なし！' },
+  { week:40, icon:'👶', title:'出産予定日', desc:'待ちに待った赤ちゃんとの対面。おめでとうございます！' },
+];
+
+let dueDate = null;
+let records = JSON.parse(localStorage.getItem('preg_records') || '[]');
+let savedDue = localStorage.getItem('preg_due');
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function getCurrentWeekInfo() {
+  const today = new Date();
+  today.setHours(0,0,0,0);
+  const due = new Date(dueDate);
+  due.setHours(0,0,0,0);
+  const diffDays = Math.round((due - today) / (1000*60*60*24));
+  const gestDays = 280 - diffDays;
+  const week = Math.floor(gestDays / 7);
+  const day = gestDays % 7;
+  return { week: Math.max(1, Math.min(40, week)), day, daysLeft: Math.max(0, diffDays), gestDays };
+}
+
+function getWeekData(week) {
+  const w = Math.max(4, Math.min(40, week));
+  return WEEKLY_DATA.find(d => d.week >= w) || WEEKLY_DATA[WEEKLY_DATA.length - 1];
+}
+
+function setDueDate() {
+  const val = document.getElementById('dueDate').value;
+  const err = document.getElementById('dateError');
+  if (!val) { err.textContent = '予定日を入力してください'; err.classList.remove('hidden'); return; }
+  const d = new Date(val);
+  const today = new Date(); today.setHours(0,0,0,0);
+  const diff = Math.round((d - today) / (1000*60*60*24));
+  if (diff < -14 || diff > 280) { err.textContent = '有効な予定日を入力してください（現在〜280日以内）'; err.classList.remove('hidden'); return; }
+  err.classList.add('hidden');
+  dueDate = val;
+  localStorage.setItem('preg_due', val);
+  showMain();
+}
+
+function showMain() {
+  const { week, day, daysLeft, gestDays } = getCurrentWeekInfo();
+  document.getElementById('currentWeek').textContent = `${week}週`;
+  document.getElementById('currentDay').textContent = `${week}週${day}日目`;
+  document.getElementById('daysLeft').textContent = daysLeft;
+  const pct = Math.min(100, Math.round(gestDays / 280 * 100));
+  document.getElementById('progressBar').style.width = pct + '%';
+  document.getElementById('progressPct').textContent = `${pct}%`;
+
+  const wd = getWeekData(week);
+  document.getElementById('babyFruit').textContent = wd.fruit;
+  document.getElementById('babyFruitName').textContent = `🍑 ${wd.fruitName} くらいの大きさ`;
+  document.getElementById('babySize').textContent = `大きさ: ${wd.size}`;
+  document.getElementById('babyWeight').textContent = `体重: 約${wd.weight}`;
+  document.getElementById('babyDev').textContent = wd.dev;
+
+  // Trimester
+  const tri = document.getElementById('trimesterBadge');
+  if (week <= 13) { tri.className = 'rounded-xl p-3 text-center font-semibold text-sm bg-blue-100 text-blue-700'; tri.textContent = '🌱 第1トリメスター（〜13週）- 初期'; }
+  else if (week <= 26) { tri.className = 'rounded-xl p-3 text-center font-semibold text-sm bg-green-100 text-green-700'; tri.textContent = '🌿 第2トリメスター（14〜26週）- 安定期'; }
+  else { tri.className = 'rounded-xl p-3 text-center font-semibold text-sm bg-orange-100 text-orange-700'; tri.textContent = '🌸 第3トリメスター（27〜40週）- 後期'; }
+
+  renderSymptomCheckboxes();
+  renderMilestones(week);
+  document.getElementById('mainContent').classList.remove('hidden');
+}
+
+function renderSymptomCheckboxes() {
+  const area = document.getElementById('symptomCheckboxes');
+  area.innerHTML = '';
+  SYMPTOMS.forEach((sym, i) => {
+    const label = document.createElement('label');
+    label.className = 'flex items-center gap-1 text-sm cursor-pointer';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.id = `sym_${i}`;
+    cb.setAttribute('aria-label', sym);
+    cb.className = 'accent-pink-500';
+    const span = document.createElement('span');
+    span.textContent = sym;
+    label.appendChild(cb); label.appendChild(span);
+    area.appendChild(label);
+  });
+}
+
+function saveRecord() {
+  const weight = parseFloat(document.getElementById('recWeight').value);
+  const note = document.getElementById('recNote').value.trim();
+  const symptoms = SYMPTOMS.filter((_, i) => document.getElementById(`sym_${i}`)?.checked);
+  const { week, day } = getCurrentWeekInfo();
+  const today = new Date().toISOString().split('T')[0];
+
+  const rec = { date: today, week, day, note, symptoms };
+  if (!isNaN(weight) && weight > 0) rec.weight = weight;
+
+  const existing = records.findIndex(r => r.date === today);
+  if (existing >= 0) records[existing] = rec;
+  else records.push(rec);
+  records.sort((a,b) => a.date.localeCompare(b.date));
+  localStorage.setItem('preg_records', JSON.stringify(records));
+
+  const msg = document.getElementById('saveMsg');
+  msg.textContent = `✅ ${today} の記録を保存しました`;
+  msg.classList.remove('hidden');
+  setTimeout(() => msg.classList.add('hidden'), 3000);
+
+  document.getElementById('recWeight').value = '';
+  document.getElementById('recNote').value = '';
+  SYMPTOMS.forEach((_, i) => { const cb = document.getElementById(`sym_${i}`); if(cb) cb.checked = false; });
+}
+
+function renderMilestones(currentWeek) {
+  const list = document.getElementById('milestoneList');
+  list.innerHTML = '';
+  MILESTONES.forEach(m => {
+    const past = m.week < currentWeek;
+    const current = m.week === currentWeek;
+    const div = document.createElement('div');
+    div.className = `flex gap-3 items-start p-3 rounded-xl border ${past ? 'bg-green-50 border-green-200' : current ? 'bg-pink-50 border-pink-300' : 'bg-gray-50 border-gray-200'}`;
+    const icon = document.createElement('span');
+    icon.className = 'text-2xl flex-shrink-0';
+    icon.textContent = m.icon;
+    const content = document.createElement('div');
+    const title = document.createElement('div');
+    title.className = `font-semibold text-sm ${past ? 'text-green-700' : current ? 'text-pink-700' : 'text-gray-500'}`;
+    title.textContent = `${m.week}週 ${m.title}${past ? ' ✓' : current ? ' ← 今ここ' : ''}`;
+    const desc = document.createElement('p');
+    desc.className = 'text-xs text-gray-600 mt-0.5';
+    desc.textContent = m.desc;
+    content.appendChild(title); content.appendChild(desc);
+    div.appendChild(icon); div.appendChild(content);
+    list.appendChild(div);
+  });
+}
+
+function showTab(name) {
+  ['record','history','milestones'].forEach(t => {
+    document.getElementById(`tab${t.charAt(0).toUpperCase()+t.slice(1)}`).classList.add('hidden');
+  });
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.classList.remove('active','bg-pink-500','text-white');
+    btn.classList.add('bg-gray-100','text-gray-600');
+  });
+  document.getElementById(`tab${name.charAt(0).toUpperCase()+name.slice(1)}`).classList.remove('hidden');
+  const btns = document.querySelectorAll('.tab-btn');
+  const idx = ['record','history','milestones'].indexOf(name);
+  if (idx >= 0) {
+    btns[idx].classList.add('active','bg-pink-500','text-white');
+    btns[idx].classList.remove('bg-gray-100','text-gray-600');
+  }
+  if (name === 'history') renderHistory();
+}
+
+function renderHistory() {
+  const histList = document.getElementById('historyList');
+  histList.innerHTML = '';
+  if (records.length === 0) {
+    histList.innerHTML = '<p class="text-sm text-gray-400 text-center">まだ記録がありません</p>';
+    drawWeightChart([]);
+    return;
+  }
+  records.slice().reverse().forEach(r => {
+    const div = document.createElement('div');
+    div.className = 'border border-gray-100 rounded-xl p-3 text-sm';
+    const header = document.createElement('div');
+    header.className = 'flex justify-between font-medium text-gray-700 mb-1';
+    const dateSpan = document.createElement('span');
+    dateSpan.textContent = `${r.date}（${r.week}週${r.day}日）`;
+    const weightSpan = document.createElement('span');
+    weightSpan.className = 'text-pink-600';
+    weightSpan.textContent = r.weight ? `${r.weight}kg` : '';
+    header.appendChild(dateSpan); header.appendChild(weightSpan);
+    div.appendChild(header);
+    if (r.symptoms && r.symptoms.length > 0) {
+      const symP = document.createElement('p');
+      symP.className = 'text-gray-500 text-xs';
+      symP.textContent = '症状: ' + r.symptoms.join('・');
+      div.appendChild(symP);
+    }
+    if (r.note) {
+      const noteP = document.createElement('p');
+      noteP.className = 'text-gray-600 text-xs mt-1';
+      noteP.textContent = r.note;
+      div.appendChild(noteP);
+    }
+    histList.appendChild(div);
+  });
+  const weightData = records.filter(r => r.weight).map(r => ({ date: r.date, weight: r.weight, week: r.week }));
+  drawWeightChart(weightData);
+}
+
+function drawWeightChart(data) {
+  const canvas = document.getElementById('weightChart');
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0,0,w,h);
+
+  if (data.length < 2) {
+    ctx.fillStyle = '#9ca3af'; ctx.font = '13px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('体重記録が2件以上になるとグラフが表示されます', w/2, h/2);
+    return;
+  }
+
+  const pad = { t:15, b:35, l:45, r:15 };
+  const cw = w - pad.l - pad.r, ch = h - pad.t - pad.b;
+
+  const weights = data.map(d => d.weight);
+  const minW = Math.min(...weights) - 1, maxW = Math.max(...weights) + 1;
+
+  // Grid
+  ctx.strokeStyle = '#f3f4f6'; ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.t + ch - (i/4)*ch;
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l+cw, y); ctx.stroke();
+    ctx.fillStyle = '#9ca3af'; ctx.font = '10px sans-serif'; ctx.textAlign = 'right';
+    ctx.fillText((minW + (maxW-minW)*i/4).toFixed(1), pad.l-4, y+4);
+  }
+
+  // Line
+  ctx.strokeStyle = '#ec4899'; ctx.lineWidth = 2; ctx.lineJoin = 'round';
+  ctx.beginPath();
+  data.forEach((d, i) => {
+    const x = pad.l + (i/(data.length-1))*cw;
+    const y = pad.t + ch - ((d.weight - minW)/(maxW - minW))*ch;
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  // Dots
+  data.forEach((d, i) => {
+    const x = pad.l + (i/(data.length-1))*cw;
+    const y = pad.t + ch - ((d.weight - minW)/(maxW - minW))*ch;
+    ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI*2);
+    ctx.fillStyle = '#ec4899'; ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+  });
+
+  // X labels (week)
+  ctx.fillStyle = '#9ca3af'; ctx.font = '9px sans-serif'; ctx.textAlign = 'center';
+  data.forEach((d, i) => {
+    if (i % Math.ceil(data.length/5) === 0 || i === data.length-1) {
+      const x = pad.l + (i/(data.length-1))*cw;
+      ctx.fillText(`${d.week}w`, x, h - 5);
+    }
+  });
+  ctx.fillStyle = '#6b7280'; ctx.font = '10px sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText('体重(kg)', 0, 12);
+}
+
+// Init
+if (savedDue) {
+  document.getElementById('dueDate').value = savedDue;
+  dueDate = savedDue;
+  showMain();
+}
+</script>
+</body>
+</html>
